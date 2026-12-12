@@ -1,1 +1,38 @@
-{"id":"./","name":"GymLog","short_name":"GymLog","description":"Sets, reps, workout progress and rest timers.","lang":"en","dir":"ltr","start_url":"./","scope":"./","display":"standalone","background_color":"#15121e","theme_color":"#15121e","icons":[{"src":"icon.svg?v=2","sizes":"192x192 512x512 any","type":"image/svg+xml","purpose":"any maskable"}]}
+{
+ "id": "./",
+ "name": "GymLog",
+ "short_name": "GymLog",
+ "description": "Sets, reps, workout progress, rest timers and a calorie estimate.",
+ "lang": "en",
+ "dir": "ltr",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#15121e",
+ "theme_color": "#15121e",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icon-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  },
+  {
+   "src": "icon.svg",
+   "sizes": "any",
+   "type": "image/svg+xml"
+  }
+ ]
+}
