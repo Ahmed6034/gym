@@ -1,0 +1,1 @@
+{"id": "./", "name": "تمرينتي", "short_name": "تمرينتي", "description": "سجّل تمرينك والوزن والعدّات والراحة", "lang": "ar-EG", "dir": "rtl", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#101d2a", "theme_color": "#101d2a", "icons": [{"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}]}
