@@ -18,13 +18,27 @@ const defaults=Object.entries(C).flatMap(([group,items])=>items.map(([id,name])=
 const KEY='gym.workout.v1',$=s=>document.querySelector(s),uid=()=>crypto.randomUUID(),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const start=()=>({v:1,selected:'shoulder-press',custom:[],prefs:{},drafts:{},logs:[],session:uid(),timer:{sets:null,machines:null},machineSec:120,only:false,weight:75,height:175,age:41,manual:{},lastSession:null,lastBackupAt:0,sw:{},photos:{},dayNames:{},types:[],dayTypes:[],extras:{},redo:''});
 function valid(s){return s?.v===1&&Array.isArray(s.custom)&&Array.isArray(s.logs)&&s.prefs&&s.drafts&&s.timer&&typeof s.session==='string'}
-let state=start();try{const v=JSON.parse(localStorage.getItem(KEY));if(valid(v))state=v}catch(e){}
+let state=start(),unreadableRaw=null,recoveredFromBackup=false;
+try{
+  const raw=localStorage.getItem(KEY);
+  if(raw){
+    let v=null;try{v=JSON.parse(raw)}catch(e){}
+    if(v&&valid(v)){state=v}
+    else{
+      unreadableRaw=raw;
+      try{localStorage.setItem(KEY+'.unreadable',raw)}catch(e2){}
+      try{const b=JSON.parse(localStorage.getItem(KEY+'.bak'));if(b&&valid(b)){state=b;recoveredFromBackup=true}}catch(e3){}
+    }
+  }else{
+    try{const b=JSON.parse(localStorage.getItem(KEY+'.bak'));if(b&&valid(b)&&Array.isArray(b.logs)&&b.logs.length){state=b;recoveredFromBackup=true}}catch(e4){}
+  }
+}catch(e){}
 function applySeeds(){const builtin=SEED_TYPES.map(t=>t.id),types=Array.isArray(state.types)?state.types:[];
  const custom=types.filter(t=>!builtin.includes(t.id));
  if((state.seedV|0)!==SEED_V&&!custom.length){state.types=SEED_TYPES.map(t=>({id:t.id,name:t.name,items:t.items.slice()}));state.seedV=SEED_V;return}
  state.seedV=SEED_V}
 const APP_V='v28',APP_DATE='12 Dec 2026';
-const SETTINGS_HTML='<div class="stack"><p class="muted">Your log stays on this phone. Nothing is uploaded, so a backup file is the only copy you can keep.</p><p class="muted"><b>Calorie estimate settings</b></p><div class="row"><label>Weight (kg)<input id="bodyKg" type="number" inputmode="decimal" min="30" max="250" step="0.1"></label><label>Height (cm)<input id="bodyCm" type="number" inputmode="numeric" min="120" max="230" step="1"></label><label>Age<input id="bodyAge" type="number" inputmode="numeric" min="12" max="100" step="1"></label></div><p class="muted">Weight drives the estimate. Height and age are saved with your profile.</p><p class="muted" id="dataInfo"></p><p class="muted" id="appVer"></p><p class="muted" id="backupNudge"></p><div class="actions"><button id="backup">Save a backup file</button><button id="restore">Restore from a file</button></div><p class="muted">The backup is one file with every session, set, custom exercise, favorite, photo and setting. Keep it in Drive or send it to yourself. Restoring replaces what is on this phone.</p><p class="muted" id="backupMsg" role="status"></p><div class="actions"><button id="install" hidden>Install app</button><button id="alerts">Enable timer notifications</button><input id="backupFile" type="file" accept="application/json,.json" hidden></div><p class="muted">Android Chrome: open ⋮ and choose Install app or Add to Home screen. Timer notifications may be delayed if Android suspends the app. Keep the screen on if you need to hear the alert right on time.</p></div>';
+const SETTINGS_HTML='<div class="stack"><p class="muted">Your log stays on this phone. Nothing is uploaded. The automatic copy lives inside this browser only and is lost if you clear the browser, so a saved backup file is the only copy that survives.</p><p class="muted"><b>Calorie estimate settings</b></p><div class="row"><label>Weight (kg)<input id="bodyKg" type="number" inputmode="decimal" min="30" max="250" step="0.1"></label><label>Height (cm)<input id="bodyCm" type="number" inputmode="numeric" min="120" max="230" step="1"></label><label>Age<input id="bodyAge" type="number" inputmode="numeric" min="12" max="100" step="1"></label></div><p class="muted">Weight drives the estimate. Height and age are saved with your profile.</p><p class="muted" id="dataInfo"></p><p class="muted" id="appVer"></p><p class="muted" id="backupNudge"></p><div class="actions"><button id="backup">Save a backup file</button><button id="restore">Restore from a file</button></div><p class="muted">The backup is one file with every session, set, custom exercise, favorite, photo and setting. Keep it in Drive or send it to yourself. Restoring replaces what is on this phone.</p><p class="muted" id="backupMsg" role="status"></p><div class="actions"><button id="install" hidden>Install app</button><button id="alerts">Enable timer notifications</button><input id="backupFile" type="file" accept="application/json,.json" hidden></div><p class="muted">Android Chrome: open ⋮ and choose Install app or Add to Home screen. Timer notifications may be delayed if Android suspends the app. Keep the screen on if you need to hear the alert right on time.</p></div>';
 document.getElementById('settingsBody').innerHTML=SETTINGS_HTML;
 function profileFix(){state.weight=+state.weight||75;state.height=+state.height||175;state.age=+state.age||41;if(!state.manual||typeof state.manual!=='object')state.manual={};if(state.lastSession===undefined)state.lastSession=null;if(state.backdate===undefined)state.backdate=null;if(state.lastBackupAt==null)state.lastBackupAt=0;if(!state.sw||typeof state.sw!=='object')state.sw={};if(!state.photos||typeof state.photos!=='object')state.photos={};if(!state.dayNames||typeof state.dayNames!=='object')state.dayNames={};
  applySeeds();
@@ -32,7 +46,51 @@ function profileFix(){state.weight=+state.weight||75;state.height=+state.height|
  if(!Array.isArray(state.dayTypes))state.dayTypes=state.dayType?[state.dayType]:[];if(!state.extras||typeof state.extras!=='object')state.extras={};if(typeof state.redo!=='string')state.redo='';}
 profileFix();
 function warn(s){const w=$('#warn');w.textContent=s;w.hidden=!s}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(state));warn('')}catch(e){warn('Storage is unavailable. Export a backup before closing.')}}
+function save(){
+  try{
+    const prev=localStorage.getItem(KEY);
+    localStorage.setItem(KEY,JSON.stringify(state));
+    if(prev){
+      let pv=null;try{pv=JSON.parse(prev)}catch(e){}
+      if(pv&&Array.isArray(pv.logs)&&pv.logs.length){try{localStorage.setItem(KEY+'.bak',prev)}catch(e2){}}
+    }
+    unreadableRaw=null;recoveredFromBackup=false;
+    warn('');
+  }catch(e){warn('Storage is unavailable. Export a backup before closing.')}
+}
+function migrateGym(o){
+  if(!o||typeof o!=='object') return null;
+  if(o.data&&typeof o.data==='object'&&!Array.isArray(o.logs)) o=o.data;
+  if(o.state&&typeof o.state==='object'&&!Array.isArray(o.logs)) o=o.state;
+  if(Array.isArray(o)) o={logs:o};
+  if(!Array.isArray(o.logs)){
+    if(Array.isArray(o.workouts)) o.logs=o.workouts;
+    else if(Array.isArray(o.entries)) o.logs=o.entries;
+    else return null;
+  }
+  const s=Object.assign(start(),o);
+  s.v=1;
+  if(!Array.isArray(s.custom)) s.custom=[];
+  if(!s.prefs||typeof s.prefs!=='object') s.prefs={};
+  if(!s.drafts||typeof s.drafts!=='object') s.drafts={};
+  if(!s.timer||typeof s.timer!=='object') s.timer={sets:null,machines:null};
+  if(typeof s.session!=='string'||!s.session) s.session=uid();
+  s.logs=s.logs.filter(l=>l&&typeof l==='object').map(l=>{
+    const x=Object.assign({},l);
+    if(!Number.isFinite(x.at)){const d=Date.parse(l.date||l.day||'');x.at=isFinite(d)?d:Date.now()}
+    if(!['time','reps'].includes(x.kind)) x.kind=Array.isArray(l.sets)?'reps':'time';
+    if(x.kind==='time'&&!(x.minutes>0)) x.minutes=Number(l.minutes||l.min||0)||1;
+    if(x.kind==='reps'&&!Array.isArray(x.sets)) x.sets=[];
+    if(Array.isArray(x.sets)) x.sets=x.sets.map(y=>({kg:Number(y&&y.kg)||0,reps:parseInt((y&&y.reps)||0,10)||0}));
+    if(!x.id) x.id=uid();
+    return x;
+  });
+  s.custom=s.custom.filter(c=>c&&typeof c==='object').map(c=>({
+    id:String(c.id||uid()),
+    name:String(c.name||c.title||'Exercise'),
+    group:(typeof GROUPS!=='undefined'&&Object.hasOwn(GROUPS,c.group))?c.group:'other'}));
+  return s;
+}
 const exercises=()=>defaults.concat(state.custom), current=()=>exercises().find(e=>e.id===state.selected)||defaults[0];
 const pref=id=>state.prefs[id]??={}, kind=e=>pref(e.id).kind||e.kind, setSec=e=>pref(e.id).setSec??(e.id==='wood'?120:e.id==='crunch'?60:180);
 const blanks=()=>Array.from({length:3},()=>({kg:'',reps:''}));
@@ -167,7 +225,18 @@ if(a.bump){const t=state.timer[a.bump];if(t&&!t.done){t.end=Math.max(Date.now()+
 $('#photoFile').addEventListener('change',async ev=>{const f=ev.target.files[0];if(!f)return;
  try{if(!f.type.startsWith('image/'))throw Error();const url=await shrink(f);state.photos??={};state.photos[current().id]=url;save();render();warn('')}
  catch(e){warn('That file could not be used as a photo.')}finally{ev.target.value=''}});
-$('#backupFile').addEventListener('change',async ev=>{try{const f=ev.target.files[0];if(!f)return;if(f.size>5e6)throw Error();const v=JSON.parse(await f.text());if(!valid(v)||v.logs.some(x=>!Number.isFinite(x.at)||!['time','reps'].includes(x.kind)||(x.kind==='time'?!(x.minutes>0):!Array.isArray(x.sets)||!x.sets.length||x.sets.some(y=>!Number.isFinite(y.kg)||!Number.isInteger(y.reps))))||v.custom.some(x=>typeof x.id!=='string'||typeof x.name!=='string'||!Object.hasOwn(GROUPS,x.group)))throw Error();if(confirm('Replace this device’s log with this backup?')){state=v;profileFix();editLog=null;save();render();dataInfo();backupMsg(`Restored ${state.logs.length} logged ${state.logs.length===1?'entry':'entries'} and ${state.custom.length} custom ${state.custom.length===1?'exercise':'exercises'}.`)}}catch(e){warn('Not a valid GymLog backup. Your data was not changed.')}finally{ev.target.value=''}});
+$('#backupFile').addEventListener('change',async ev=>{try{
+  const f=ev.target.files[0];if(!f)return;
+  if(f.size>20e6){warn('That file is too large to be a GymLog backup. Your data was not changed.');return}
+  const raw=await f.text();
+  let parsed=null;
+  try{parsed=JSON.parse(raw)}catch(e){warn('That file is not a JSON file, so it is not a GymLog backup. Your data was not changed.');return}
+  const v=migrateGym(parsed);
+  if(!v){warn('The file opened but has no training log in it. Your data was not changed.');return}
+  if(!confirm('Replace this device\u2019s log with this backup?'))return;
+  state=v;profileFix();editLog=null;save();render();dataInfo();
+  backupMsg('Restored '+state.logs.length+' logged '+(state.logs.length===1?'entry':'entries')+' and '+state.custom.length+' custom '+(state.custom.length===1?'exercise':'exercises')+'.');
+}catch(e){warn('Could not read that file. Your data was not changed.')}finally{ev.target.value=''}});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e;$('#install').hidden=false});window.addEventListener('appinstalled',()=>{$('#install').hidden=true});if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=28',{updateViaCache:'none'}).catch(()=>{});
 const METS={warm:3,tread:8,bike:6.8,elliptical:5,stair:9,rowing:7,walk:3.5,jump:11},STRENGTH_MET=4,REST_MET=2;
 const metFor=e=>e.group==='card'?(METS[e.id]||6):STRENGTH_MET;
